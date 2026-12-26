@@ -480,6 +480,7 @@ function ready(){
   return hub.connected && !hub.manualDisconnect && !learning && !running && !calibrating;
 }
 function stopEverything(reason){
+  $('wheelsFree').checked=false;
   const active=running || calibrating;
   if(calibrating) calibrated=false;
   epoch++; running=calibrating=false; speed=0; owner=null;
@@ -511,7 +512,8 @@ async function calibrate(){
   if(!ready() || !native() || hub.ports.get(54)?.type!==89 || hub.sendOnly){
     log('Fahrmodus an Port 54 nicht erkannt. Anschlüsse prüfen.','bad'); return;
   }
-  if(!confirm('Fahrzeug aufbocken. Die Lenkung fährt beide Anschläge an. Räder frei und Hände weg?')) return;
+  if(!$('wheelsFree').checked) return;
+  $('wheelsFree').checked=false;
   const p=currentGamepad();
   if(!allowed(p) || !neutral(readInput(p))) return log('Controller aktivieren und loslassen.','bad');
   $('notice').textContent='';
@@ -775,7 +777,9 @@ function loop(){
     const down=pressed(pad,S.map.lights);
     if(down && !previousLightsButton && hub.connected && (!native() || calibrated) && !calibrating) setLights(!lights.on);
     previousLightsButton=down;
-    $('calibrate').disabled=!ready() || !native() || hub.ports.get(54)?.type!==89;
+    $('wheelsFree').disabled=!ready() || !native() || hub.ports.get(54)?.type!==89;
+    if($('wheelsFree').disabled) $('wheelsFree').checked=false;
+    $('calibrate').disabled=$('wheelsFree').disabled || !$('wheelsFree').checked;
     $('btnLights').disabled=!hub.connected || (native() && !calibrated);
     $('positions').disabled=!ready() || hub.sendOnly;
     $('enable').disabled=!ready() || (native() && !calibrated);
@@ -836,7 +840,7 @@ function renderRaw(pad, input){
 function showState(input){
   if(safety.locked){
     setState(calibrating?'Kalibrierung läuft':safety.reason,
-      calibrating?'Räder frei halten':native() && !calibrated?'Aufbocken und Lenkung kalibrieren':'Sticks loslassen und Fahrt freigeben','lock');
+      calibrating?'Räder frei halten':native() && !calibrated?'Aufbocken, freie Räder bestätigen und kalibrieren':'Sticks loslassen und Fahrt freigeben','lock');
   }else if(input.brakeHold){
     setState('Bremse', 'Antrieb gestoppt.', 'err');
   }else{
@@ -1002,6 +1006,7 @@ async function testPort(port){
 const TAB_KEY = 'movehub-pad.tab';
 const switcherButtons = Array.from(document.querySelectorAll('.switcher button'));
 function showTab(name){
+  $('wheelsFree').checked=false;
   for(const btn of switcherButtons) btn.setAttribute('aria-selected', String(btn.dataset.panel === name));
   for(const panel of document.querySelectorAll('.panel')) panel.hidden = panel.dataset.panel !== name;
   try{ localStorage.setItem(TAB_KEY, name); }catch(err){ /* private mode */ }
@@ -1139,7 +1144,7 @@ addEventListener('keyup', event => keys.delete(event.code));
 addEventListener('gamepadconnected', event => log('Controller verbunden · ' + event.gamepad.id, 'good'));
 addEventListener('gamepaddisconnected', () => { log('Controller getrennt.', 'bad'); if(hub.connected) stopEverything('Controller getrennt'); });
 document.addEventListener('visibilitychange', () => { if(document.hidden && hub.connected) stopEverything('Seite verborgen'); });
-addEventListener('blur', () => { keys.clear(); if(hub.connected) stopEverything('Fokus verloren'); });
+addEventListener('blur', () => { if(hub.connected) report.add('blur',{hidden:document.hidden,focused:document.hasFocus()}); keys.clear(); if(hub.connected) stopEverything('Fokus verloren'); });
 addEventListener('pagehide', () => { if(hub.connected) stopEverything('Seite geschlossen'); });
 
 // Helpers and boot
