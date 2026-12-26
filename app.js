@@ -1,6 +1,7 @@
+import {recorder,downloadReport} from './recorder.js';
 import * as vm from './protocol.js';
 import {validPad} from './protocol.js';
-import {diagnostics} from './diagnosis.js';
+import {diagnostics} from './diagnosis.js?v=diagnose1';
 // LEGO Wireless Protocol v3 - constants
 const SERVICE_UUID = '00001623-1212-efde-1623-785feabcd123';
 const CHAR_UUID    = '00001624-1212-efde-1623-785feabcd123';
@@ -69,6 +70,24 @@ function saveSettings(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(err){ /* private mode */ }
 }
 const S = loadSettings();
+const report=recorder();
+let steeringRequested=false;
+function requestSteering(){
+  if(steeringRequested || !$('autoPosition').checked || hub.sendOnly || !ready() ||
+     hub.ports.get(52)?.type!==87 || hub.ports.get(54)?.type!==89) return;
+  steeringRequested=true;
+  tx.send('pos52',vm.position(52));
+  report.add('position-request',{port:52});
+}
+$('exportReport').onclick=()=>{
+  if(running || calibrating || !report.size) return;
+  try{
+    downloadReport(report.snapshot());
+    $('exportStatus').textContent='Download angefordert. Datei unter Downloads prüfen.';
+  }catch{
+    $('exportStatus').textContent='Download fehlgeschlagen. Tab offen lassen und erneut versuchen.';
+  }
+};
 
 // Log
 const logEl = $('log');
@@ -143,6 +162,7 @@ const tx = {
   async write(data){
     const characteristic = this.char;
     if(!characteristic) return;
+    report.add('tx',{hex:hex(data)});
     if(S.hexLog) log('TX  ' + hex(data));
     try{
       if(S.withResponse || !this.canWriteWithoutResponse) await characteristic.writeValue(data);
@@ -150,6 +170,7 @@ const tx = {
       this.sent++;
     }catch(err){
       this.failed++;
+      report.add('write-error',{name:err?.name,hex:hex(data)});
       const message = String(err && err.message || err);
       if(this.char!==characteristic) return;
       if(/disconnect/i.test(message)){ this.detach(); onLinkLost('write fehlgeschlagen · ' + message); }
@@ -213,6 +234,8 @@ async function openLink(device){
       const service = await server.getPrimaryService(SERVICE_UUID);
       const characteristic = await service.getCharacteristic(CHAR_UUID);
       hub.server = server;
+      report.begin();
+      steeringRequested=false;
       tx.attach(characteristic);
       hub.sendOnly = true;
       try{
@@ -225,6 +248,9 @@ async function openLink(device){
         log('Keine Rückmeldungen. Nur manueller Direktbetrieb möglich.', 'bad');
       }
       hub.connected = true;
+      report.add('connected',{sendOnly:hub.sendOnly});
+      report.configuration(S);
+      requestSteering();
       hub.reconnects = 0;
       safety.lock('Verbunden');
       tx.send('info-type', frame.hubProperty(0x0b, 0x05), {urgent:true});
@@ -247,6 +273,7 @@ async function openLink(device){
 }
 
 function closeLink(reason){
+  if(hub.connected) report.add('disconnected',{manual:hub.manualDisconnect});
   tx.detach(); abort(reason); diag.reset(); hub.battery=null; clearTimeout(coastTimer);
   hub.connected = false;
   hub.ports.clear();
@@ -287,8 +314,10 @@ function onNotification(event){
   if(event.target!==tx.char) return;
   const value = event.target.value;
   const data = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  report.add('rx',{hex:hex(data)});
   if(S.hexLog) log('RX  ' + hex(data));
   if(data.length<5 || data[0]!==data.length) return;
+  if(data[2]===5) report.add('hub-error',{command:data[3],code:data[4]});
   diag.receive(data);
   if(data[2]===130 && data[3]===54){
     if(data[4]&4) abort('Hub hat Befehl verworfen');
@@ -304,6 +333,7 @@ function onNotification(event){
 
 function onHubProperty(data){
   const property = data[3];
+  if(property===3) report.add('firmware',{hex:hex(data.slice(5))});
   if(property === 0x06){
     hub.battery = data[5];
     refreshUI();
@@ -325,6 +355,8 @@ function onPortAttached(data){
   }
   const type = data[5] | (data[6] << 8);
   hub.ports.set(port, {type});
+  report.add('port',{port,deviceType:type});
+  requestSteering();
   if(!S.ports[port]){
     const known = KNOWN_LAYOUT[port];
     if(known && DEVICE_NAMES[type]) S.ports[port] = {role:known.role, invert:known.invert};
@@ -431,7 +463,7 @@ function applyHubColour(){
   }
 }
 
-const diag=diagnostics($('measure'),log);
+const diag=diagnostics($('measure'),log,report.add);
 let running=false, calibrating=false, calibrated=false, epoch=0, owner=null;
 let speed=0, lastTick=0, lastFrame=0, ack=0, coastTimer, lastFeedback=0;
 const native=()=>!S.direct;
@@ -454,6 +486,7 @@ function stopEverything(reason){
   keys.clear();
   safety.lock(reason);
   if(!active) return;
+  report.add('stop',{reason});
   tx.pending.clear();
   lastSent.clear();
   diag.target(0,0);
@@ -485,12 +518,15 @@ async function calibrate(){
   const ticket=++epoch;
   lastFrame=performance.now(); owner=padKey(p); calibrating=true; calibrated=false;
   diag.stateReset();
+  report.configuration(S);
+  report.add('calibration-start');
   const check=()=>{
     if(ticket!==epoch || !hub.connected || !foreground() || performance.now()-lastFrame>300) throw Error('Kalibrierung abgebrochen');
   };
   async function step(bytes,ms,needAck=false){
     check();
     const before=ack;
+    report.add('calibration-step',{hex:hex(bytes),waitMs:ms,needAck});
     if(!tx.char) throw Error('Verbindung fehlt');
     tx.send('vm',bytes,{urgent:true});
     const end=performance.now()+1200;
@@ -512,6 +548,7 @@ async function calibrate(){
     await step(vm.command(0,0,16),1600,true);
     await step(vm.command(0,0,8),2600,true);
     await step(vm.command(0,0,4),300,true);
+    report.add('calibration-commands-confirmed');
     calibrating=false; calibrated=true; lights.on=false;
     safety.lock('Mitte prüfen'); refreshUI();
     log('Sequenz bestätigt. Geradeausstellung am Modell prüfen.','good');
@@ -530,6 +567,8 @@ $('enable').onclick=()=>{
   clearTimeout(coastTimer);
   lastSent.clear();
   $('notice').textContent='';
+  report.configuration(S);
+  report.add('enabled',{native:native(),controller:pad?padName(pad):'keyboard'});
   owner=padKey(pad); running=true; safety.locked=false;
   lastFeedback=lastFrame=performance.now(); lastTick=0;
 };
@@ -544,7 +583,9 @@ function drive(input){
   lastTick=now;
   const v=speed*S.maxPower*(S.invertDrive?-1:1);
   const s=input.steer*S.limit*(S.invertSteer?-1:1);
-  diag.target(v,native()?s:input.steer*S.steerTorque*(S.invertSteer?-1:1));
+  const target=native()?s:input.steer*S.steerTorque*(S.invertSteer?-1:1);
+  report.add('target',{speed:Math.round(v),steering:Math.round(target),brake:input.brakeHold});
+  diag.target(v,target);
   if(native()){
     tx.send('vm',vm.command(v,s,(lights.on?0:4)+(input.brakeHold?1:0)),{urgent:true});
   }else directDrive({...input,throttle:Math.max(speed,0),brake:Math.max(-speed,0)});
@@ -713,6 +754,12 @@ function loop(){
     }
     lastFrame=now;
     if($('live').textContent!==$('measure').textContent) $('live').textContent=$('measure').textContent;
+    $('autoPosition').disabled=hub.connected;
+    $('exportReport').disabled=!report.size || running || calibrating;
+    if(report.size){
+      const status=report.status(hub.connected);
+      if(status) $('recordStatus').textContent=status;
+    }
     updatePadPill(pad);
     if(learning){
       if(!pad){setTeachButton(learning.target,false); learning=null}
@@ -720,6 +767,7 @@ function loop(){
       return;
     }
     const input=readInput(pad);
+    if(hub.connected) report.sample(pad,input,calibrating?'calibration':running?'drive':'idle');
     if(![input.throttle,input.brake,input.steer].every(Number.isFinite)) throw Error();
     if(calibrating && !neutral(input)) abort('Eingabe während Kalibrierung');
     showTelemetry(input);

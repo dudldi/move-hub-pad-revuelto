@@ -155,13 +155,22 @@
   </section>
 
   <section class="panel" id="panel-log" data-panel="log" hidden>
+<div class="group">
+<h2>Automatische Aufzeichnung</h2>
+<p id="recordStatus">Startet beim Verbinden</p>
+<button class="primary" id="exportReport" disabled>Diagnose exportieren</button>
+<p id="exportStatus" role="status" class="note"></p>
+<p class="note">Nur im Arbeitsspeicher dieses Tabs. Vor dem Neuladen als JSON sichern. Enthält Bluetooth-Pakete, Einstellungen, Achsen und Messwerte. Kein automatischer Upload.</p>
+<div class="field"><label for="autoPosition">Lenkposition automatisch anfordern<em>Bei Problemen vor dem nächsten Verbinden ausschalten.</em></label><input id="autoPosition" type="checkbox" checked></div>
+<p class="note">Für den Test aufbocken, kalibrieren, links und rechts lenken und jeweils zwei Sekunden loslassen. Dann STOP, trennen und exportieren. Ohne Lenkmesswerte bitte die Radstellung zusätzlich beschreiben.</p>
+</div>
 <h2>Motorpositionen und Sollwerte</h2><pre id="measure"></pre>
 <p class="note">Letzte Encoderwerte mit Uhrzeit. Lenksoll in Hub-Einheiten, direkt in Prozent. Ein Tabwechsel stoppt die Fahrt.</p>
 <button id="positions" disabled>Motorpositionen abonnieren</button>
     <div class="btnrow">
       <button id="btnHubInfo">Hub-Daten</button>
       <button id="btnCopyLog">Kopieren</button>
-      <button id="btnClearLog">Leeren</button>
+      <button id="btnClearLog">Anzeige leeren</button>
     </div>
     <div id="log"></div>
     <p class="note" id="txStats">Gesendet 0 · Fehler 0</p>
@@ -175,6 +184,6 @@
 
 
 </div>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=diagnose1"></script>
 </body>
 </html>

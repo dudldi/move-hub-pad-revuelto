@@ -1,6 +1,6 @@
 import {encoder,position} from './protocol.js';
 
-export function diagnostics(display,log){
+export function diagnostics(display,log,record){
   const formats=new Set(), values=new Map();
   let state=null, feedback=null, target='–';
   function render(){
@@ -32,6 +32,7 @@ export function diagnostics(display,log){
         if(d.length===10 && d[4]===2 && d[9]===1) formats.add(p);
       }else if(d[2]===69 && formats.has(p)){
         const value=encoder(d);
+        if(value!=null) record('position',{port:p,degrees:value});
         if(value!=null) values.set(p,value+'° · '+new Date().toLocaleTimeString('de-DE'));
       }else return;
       render();
