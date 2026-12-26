@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Move Hub Pad · Revuelto</title>
+<meta name="description" content="Move Hub Pad für den LEGO Technic Revuelto 42214. Deutsche Gamepad-Steuerung und Bluetooth-Diagnose für den Technic Move Hub 88019.">
+
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<div class="wrap">
+
+<header class="strip">
+  <div class="mark">Move Hub Pad</div>
+  <div class="pillrow">
+    <span class="pill" id="pillHub"><span>Hub offline</span></span>
+    <span class="pill" id="pillPad"><span>Kein Controller</span></span>
+    <span class="pill" id="pillBat"><span>Akku –</span></span>
+  </div>
+</header>
+
+<nav class="switcher" role="tablist" aria-label="Sections">
+  <button type="button" role="tab" data-panel="drive" aria-selected="true">Fahrt</button>
+  <button type="button" role="tab" data-panel="controller" aria-selected="false">Pad</button>
+  <button type="button" role="tab" data-panel="ports" aria-selected="false">Ports</button>
+  <button type="button" role="tab" data-panel="config" aria-selected="false">Setup</button>
+  <button type="button" role="tab" data-panel="log" aria-selected="false">Diagnose</button>
+</nav>
+
+<main class="panels">
+
+  <section class="panel" id="panel-drive" data-panel="drive">
+    <section class="cluster">
+      <p class="state" id="stateLine">Getrennt <small id="stateHint">Grünen Knopf bis zum Blinken drücken, dann verbinden.</small></p>
+
+      <div class="rowlabel"><span>Lenkung</span><b id="valSteer">0</b></div>
+      <div class="steer"><div class="fill" id="barSteer"></div><div class="tick"></div></div>
+
+      <div class="rowlabel"><span>Vorwärts</span><b id="valThrottle">0</b></div>
+      <div class="meter"><div class="fill" id="barThrottle"></div></div>
+
+      <div class="rowlabel"><span>Rückwärts</span><b id="valBrake">0</b></div>
+      <div class="meter brake"><div class="fill" id="barBrake"></div></div>
+    </section>
+
+    <div class="actions">
+      <button class="primary" id="btnConnect">Verbinden</button>
+      <button class="stop" id="btnStop">STOP</button>
+      <button class="ghost" id="btnLights">Licht aus</button>
+      <button class="ghost" id="btnDisconnect" disabled>Trennen</button>
+    </div>
+
+    <div class="group">
+<p class="note">Zum Kalibrieren aufbocken. Die Räder bewegen sich bis zu den Anschlägen. Anschließend die Geradeausstellung prüfen.</p>
+<div class="btnrow"><button id="calibrate" disabled>Lenkung kalibrieren</button><button id="enable" disabled>Fahrt freigeben</button></div>
+<p class="note" role="status" id="notice"></p><pre id="live"></pre></div>
+<p class="note">DualSense · Links lenken, rechts fahren. Quadrat bremst, Kreis schaltet Licht, Options stoppt.</p>
+    <p class="note">LEGO® Technic 42214 · <a href="./guide/" target="_blank" rel="noopener">Originalanleitung (Englisch, Direktbetrieb)</a>.</p>
+    <footer class="legal">
+      <p class="note"><a href="./LICENSE.txt">MIT-Lizenz</a> · Original auf <a href="https://github.com/msmiyels/move-hub-pad" target="_blank" rel="noopener">GitHub</a>.</p>
+      <p class="note">Experimentelle Version. Nutzung auf eigene Gefahr. LEGO® ist eine Marke der LEGO Gruppe, die dieses Projekt weder unterstützt noch autorisiert.</p>
+    </footer>
+  </section>
+
+  <section class="panel" id="panel-controller" data-panel="controller" hidden>
+    <div class="group">
+      <h2>Controller</h2>
+      <p class="note" id="padInfo">Zur Erkennung einmal eine Taste am Controller drücken.</p>
+      <div class="field"><label for="padPick">Aktiver Controller<em>Bei mehreren Geräten gezielt auswählen</em></label>
+        <select id="padPick"><option value="">Automatisch wählen</option></select></div>
+      <div class="field"><label for="setThrottleMode">Antrieb<em>DualSense · rechter Stick auf Achse 3</em></label>
+        <select id="setThrottleMode">
+          <option value="triggers">R2 und L2</option>
+          <option value="stick">Rechter Stick</option>
+          <option value="both">Beides</option>
+        </select></div>
+      <div class="field"><label for="setStickInvert">Stick nach oben für Vorwärtsfahrt</label><input type="checkbox" id="setStickInvert"></div>
+      <div class="field"><label for="setDeadzone">Totzone Lenkung<em>Kleine Bewegungen ignorieren</em></label>
+        <input type="range" id="setDeadzone" min="0" max="30" step="1"><output id="outDeadzone"></output></div>
+      <div class="field"><label for="setDriveDead">Totzone Fahrt</label><input id="setDriveDead" type="range" min="0" max="30" step="1"><output id="outDriveDead"></output></div><div class="field"><label for="setExpo">Lenkkurve<em>0 % für lineare Lenkung</em></label>
+        <input type="range" id="setExpo" min="0" max="80" step="5"><output id="outExpo"></output></div>
+    </div>
+    <div class="group">
+      <h2>Belegung</h2>
+      <p class="note">Zum Lernen zuerst loslassen, dann drei Sekunden lang nur die gewünschte Achse in beide Richtungen bewegen oder die Taste drücken.</p>
+      <div class="field"><label for="learnThrottle">Vorwärts</label><output id="mapThrottle"></output><button id="learnThrottle">Lernen</button></div>
+      <div class="field"><label for="learnBrake">Rückwärts</label><output id="mapBrake"></output><button id="learnBrake">Lernen</button></div>
+      <div class="field"><label for="learnDrive">Fahrstick</label><output id="mapDrive"></output><button id="learnDrive">Lernen</button></div>
+      <div class="field"><label for="learnSteer">Lenkung</label><output id="mapSteer"></output><button id="learnSteer">Lernen</button></div>
+      <div class="field"><label for="learnHandbrake">Bremse</label><output id="mapHandbrake"></output><button id="learnHandbrake">Lernen</button></div>
+      <div class="field"><label for="learnLights">Licht</label><output id="mapLights"></output><button id="learnLights">Lernen</button></div>
+      <div class="field"><label for="learnStop">Stopp</label><output id="mapStop"></output><button id="learnStop">Lernen</button></div>
+      <div class="btnrow">
+        <button id="resetMap">Belegung zurücksetzen</button>
+      </div>
+    </div>
+    <div class="group">
+      <h2>Diagnose</h2>
+      <div class="field"><label for="setShowRaw">Rohdaten anzeigen<em>Achsen und Tasten prüfen</em></label>
+        <input type="checkbox" id="setShowRaw"></div>
+      <pre id="rawInput" hidden></pre>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-ports" data-panel="ports" hidden>
+    <p class="note">50 und 51 treiben an, 52 lenkt. Die native Steuerung nutzt Port 54. Motorzuordnung und Einzeltests gelten nur im Direktbetrieb.</p>
+    <div class="tablecard">
+      <table><thead><tr><th>Port</th><th>Gerät</th><th>Rolle</th><th>Umkehr</th><th></th></tr></thead>
+      <tbody id="portRows"><tr><td colspan="5" class="num">Noch keine Meldung.</td></tr></tbody></table>
+    </div>
+    <div class="btnrow">
+      <button id="btnKnownLayout">42176 / 42214 übernehmen</button>
+      <button id="btnClearPorts">Zuordnung löschen</button>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-config" data-panel="config" hidden>
+    <div class="group">
+      <h2>Fahren</h2><div class="field"><label for="setLimit">Lenklimit · Hub-Einheiten</label><input id="setLimit" type="range" min="10" max="70" step="5"><output id="outLimit"></output></div><div class="field"><label for="setRise">Anfahrzeit</label><input id="setRise" type="range" min="100" max="2000" step="100"><output id="outRise"></output></div>
+      <div class="field"><label for="setMaxPower">Tempolimit<em>Begrenzt den Fahrbefehl. Niedrig beginnen.</em></label>
+        <input type="range" id="setMaxPower" min="20" max="100" step="5"><output id="outMaxPower"></output></div>
+      <div class="field"><label for="setKeyboard">Tastatur ohne Gamepad<em>W/S, A/D, B, L und Leertaste</em></label><input type="checkbox" id="setKeyboard"></div>
+<h2>Direktbetrieb</h2><div class="field"><label for="setDirect">Originalsteuerung<em>Keine Rückstellung. Nur bei getrenntem Hub umschalten.</em></label><input type="checkbox" id="setDirect"></div>
+<div class="field"><label for="setTurnAssist">Kurvenhilfe<em>Innenrad verlangsamen</em></label>
+        <input type="range" id="setTurnAssist" min="0" max="80" step="5"><output id="outTurnAssist"></output></div>
+      <div class="field"><label for="setSteerTorque">Lenkkraft<em>Leistung am Lenkmotor</em></label>
+        <input type="range" id="setSteerTorque" min="20" max="100" step="5"><output id="outSteerTorque"></output></div>
+      <div class="field"><label for="setSteerHold">Haltekraft senken<em>Nach 0,4 s halbieren</em></label>
+        <input type="checkbox" id="setSteerHold"></div>
+    </div>
+    <div class="group">
+      <h2>Richtung</h2>
+      <div class="field"><label for="setInvertDrive">Fahrtrichtung umkehren</label><input type="checkbox" id="setInvertDrive"></div>
+      <div class="field"><label for="setInvertSteer">Lenkung umkehren</label><input type="checkbox" id="setInvertSteer"></div>
+      <div class="field"><label for="setSwapSides">Räder vertauschen<em>Nur Direktbetrieb</em></label>
+        <input type="checkbox" id="setSwapSides"></div>
+    </div>
+    <div class="group">
+      <h2>Hub</h2>
+      <div class="field"><label for="setLightBrightness">Helligkeit (direkt)</label>
+        <input type="range" id="setLightBrightness" min="10" max="100" step="5"><output id="outLightBrightness"></output></div>
+      <div class="field"><label for="setHubColour">Hub-Farbe</label>
+        <select id="setHubColour">
+          <option value="-1">Unverändert</option><option value="0">Aus</option><option value="1">Pink</option>
+          <option value="3">Blau</option><option value="6">Grün</option><option value="7">Gelb</option>
+          <option value="8">Orange</option><option value="9">Rot</option><option value="10">Weiß</option>
+        </select></div>
+      <div class="field"><label for="setWithResponse">Schreibbestätigung<em>GATT-Antwort abwarten</em></label>
+        <input type="checkbox" id="setWithResponse"></div>
+      <div class="field"><label for="setAutoReconnect">Automatisch neu verbinden</label><input type="checkbox" id="setAutoReconnect"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-log" data-panel="log" hidden>
+<h2>Motorpositionen und Sollwerte</h2><pre id="measure"></pre>
+<p class="note">Letzte Encoderwerte mit Uhrzeit. Lenksoll in Hub-Einheiten, direkt in Prozent. Ein Tabwechsel stoppt die Fahrt.</p>
+<button id="positions" disabled>Motorpositionen abonnieren</button>
+    <div class="btnrow">
+      <button id="btnHubInfo">Hub-Daten</button>
+      <button id="btnCopyLog">Kopieren</button>
+      <button id="btnClearLog">Leeren</button>
+    </div>
+    <div id="log"></div>
+    <p class="note" id="txStats">Gesendet 0 · Fehler 0</p>
+    <div class="group">
+      <h2>Protokoll</h2>
+      <div class="field"><label for="setHexLog">Bluetooth-Pakete in Hex anzeigen</label><input type="checkbox" id="setHexLog"></div>
+    </div>
+  </section>
+
+</main>
+
+
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
